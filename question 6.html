@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>SQL Query Simulator - Modern UI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #fafbfc; margin: 0;}
+    header { background: linear-gradient(90deg,#2947ff,#882aff); color: #fff; padding: 20px 40px; }
+    h1 { margin: 0;}
+    main { max-width: 820px; margin: 36px auto; background: #fff; border-radius: 8px; box-shadow: 0 8px 24px #0001; padding:30px 40px;}
+    .tabs { display: flex; gap: 24px; margin-bottom: 14px;}
+    .tab { padding: 12px 32px; border-radius: 8px 8px 0 0; background: #f5f6fa; cursor: pointer;}
+    .tab.active { background: #2947ff; color: #fff; font-weight: 600;}
+    .editor { background:#f8fafd;font-family:monospace;min-height:70px;padding:12px;border-radius:6px;border:1px solid #ddd; width:100%;box-sizing: border-box}
+    button { background:#2947ff; color:#fff; border:none; padding: 10px 24px; border-radius: 6px; margin-top:6px; cursor:pointer;}
+    button:hover { background:#1734d6;}
+    pre.err { background:#ffe4e7;color:#b00020;padding:10px;border-radius:6px;}
+    table { border-collapse:collapse;width:100%;margin-top:12px;}
+    th,td { border:1px solid #eee;padding:7px;text-align:left;}
+    th { background:#f8fafd;}
+    .examples { background:#f9f9fc; padding:10px;margin-bottom:10px; border-radius:5px;}
+    .examples code { cursor:pointer; color:#2947ff;}
+    .examples code:hover { text-decoration:underline;}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SQL Query Simulator</h1>
+    <div>Modern UI Demo, Arrays as Tables</div>
+  </header>
+  <main>
+    <div class="tabs">
+      <div class="tab active" id="tab-query" onclick="switchTab('query')">Query Editor</div>
+      <div class="tab" id="tab-data" onclick="switchTab('data')">Table Data</div>
+    </div>
+    <div id="query-panel">
+      <label for="query-editor"><b>Edit SQL Query:</b></label>
+      <div class="examples">
+        Examples:
+        <code onclick="setExample(this.innerText)">SELECT name, dept FROM employees WHERE salary&gt;5000 ORDER BY dept;</code>,
+        <code onclick="setExample(this.innerText)">SELECT dept, COUNT(*) FROM employees GROUP BY dept;</code>,
+        <code onclick="setExample(this.innerText)">SELECT name FROM employees UNION SELECT name FROM departments;</code>
+      </div>
+      <textarea class="editor" id="query-editor">SELECT name, dept FROM employees WHERE salary>5000 ORDER BY dept;</textarea>
+      <button onclick="runQuery()">Run Query</button>
+      <div id="error-output"></div>
+      <div id="result-output"></div>
+    </div>
+    <div id="data-panel" style="display:none;">
+      <label><b>Select Table:</b>
+      <select id="tableSelect" onchange="showTableData()">
+        <option value="employees">employees</option>
+        <option value="departments">departments</option>
+      </select>
+      </label>
+      <div id="table-output"></div>
+    </div>
+  </main>
+<script>
+const tables = {
+  employees: [
+    {id: 1, name: 'Alice', salary: 5000, dept: 'HR'},
+    {id: 2, name: 'Bob', salary: 6000, dept: 'IT'},
+    {id: 3, name: 'Charlie', salary: 4000, dept: 'HR'},
+    {id: 4, name: 'David', salary: 8000, dept: 'IT'}
+  ],
+  departments: [
+    {id: 'HR', name: 'Human Resources'},
+    {id: 'IT', name: 'Information Tech'},
+    {id: 'SALES', name: 'Sales'}
+  ]
+};
+function switchTab(tab) {
+  document.getElementById('tab-query').classList.remove('active');
+  document.getElementById('tab-data').classList.remove('active');
+  document.getElementById('data-panel').style.display = tab==='data'?'block':'none';
+  document.getElementById('query-panel').style.display = tab==='query'?'block':'none';
+  document.getElementById('tab-'+tab).classList.add('active');
+  if(tab==='data') showTableData();
+}
+function setExample(sql) { document.getElementById('query-editor').value = sql.replace(/&gt;/g, '>'); }
+function showTableData() {
+  let name = document.getElementById('tableSelect').value;
+  let arr = tables[name];
+  document.getElementById('table-output').innerHTML = renderTable(arr);
+}
+function renderTable(arr) {
+  if(!arr||!arr.length) return "<i>No data</i>";
+  let cols = Object.keys(arr[0]), html = "<table><tr>";
+  cols.forEach(c=>html+="<th>"+c+"</th>");
+  html+="</tr>";
+  arr.forEach(row=>{
+    html+="<tr>";
+    cols.forEach(c=>html+="<td>"+row[c]+"</td>");
+    html+="</tr>";
+  });
+  html+="</table>";
+  return html;
+}
+function runQuery() {
+  let sql = document.getElementById('query-editor').value.trim();
+  let out = '', err = '';
+  try {
+    let result = simpleQuery(sql);
+    out = renderTable(result);
+  } catch(e) {
+    err = `<pre class="err">${e}</pre>`;
+  }
+  document.getElementById('error-output').innerHTML = err;
+  document.getElementById('result-output').innerHTML = out;
+}
+function simpleQuery(q) {
+  let select = /select (.+?) from/i.exec(q)[1];
+  let from = /from (\w+)/i.exec(q)[1];
+  let where = /where (.+?)( group by| order by|$)/i.exec(q), orderBy = /order by (.+?)(;|$)/i.exec(q);
+  let groupBy = /group by (.+?)( order by| having|$)/i.exec(q);
+  let opMatch = q.match(/(.+)\s(UNION|INTERSECT|EXCEPT)\s(.+)/i);
+  let rows = tables[from]?tables[from].map(x=>({...x})):[];
+  if(opMatch){ return setOps(simpleQuery(opMatch[1]), simpleQuery(opMatch[3]), opMatch[2].toUpperCase()); }
+  // WHERE
+  if(where) {
+    let cond = where[1].trim();
+    if(cond.includes('='))
+      rows = rows.filter(r => String(r[cond.split('=')[0].trim()]).toUpperCase() === cond.split('=')[1].replace(/'/g,'').trim().toUpperCase());
+    if(cond.includes('>'))
+      rows = rows.filter(r => Number(r[cond.split('>')[0].trim()]) > Number(cond.split('>')[1].replace(/'/g,'').trim()));
+  }
+  // GROUP BY
+  if(groupBy) {
+    let gk = groupBy[1].trim();
+    let agg = select.toUpperCase().includes('COUNT(')?'COUNT' :select.toUpperCase().includes('SUM(')?'SUM':select.toUpperCase().includes('AVG(')?'AVG':null;
+    let field = (agg && /[\w.]+\((\w+|\*)\)/.exec(select)) ? /[\w.]+\((\w+|\*)\)/.exec(select)[1] : null;
+    field = field==='*'?gk:field;
+    rows = groupAgg(rows, gk, field, agg);
+    select = gk+', '+agg;
+  }
+  // SELECT
+  if(!select.includes('*')) {
+    let fields = select.split(',').map(f=>f.trim().split(' ')[0]);
+    rows = rows.map(r => { let obj = {}; fields.forEach(f=>{if(f in r)obj[f]=r[f];}); return obj; });
+  }
+  // ORDER BY
+  if(orderBy) {
+    let [col,dir] = orderBy[1].replace(';', '').trim().split(/\s+/);
+    rows.sort((a,b)=>a[col]>b[col]?(dir==='DESC'?-1:1):a[col]<b[col]?(dir==='DESC'?1:-1):0);
+  }
+  return rows;
+}
+function setOps(a,b,op) {
+  function eq(x,y){return JSON.stringify(x)===JSON.stringify(y);}
+  if(op==="UNION") return a.concat(b.filter(x=>!a.some(y=>eq(y,x))));
+  if(op==="INTERSECT") return a.filter(x=>b.some(y=>eq(x,y)));
+  if(op==="EXCEPT") return a.filter(x=>!b.some(y=>eq(x,y)));
+}
+function groupAgg(rows, gk, field, op) {
+  let groups = {}; rows.forEach(r => {let k = r[gk]; groups[k]=groups[k]||[]; groups[k].push(r);});
+  let res = [];
+  for (let key in groups) {
+    let vals = groups[key].map(r=>Number(r[field]));
+    if(op==="COUNT") res.push({[gk]:key,COUNT:vals.length});
+    if(op==="SUM") res.push({[gk]:key,SUM:vals.reduce((a,b)=>a+b,0)});
+    if(op==="AVG") res.push({[gk]:key,AVG:vals.reduce((a,b)=>a+b,0)/vals.length});
+  }
+  return res;
+}
+</script>
+</body>
+</html>

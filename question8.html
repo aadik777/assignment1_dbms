@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deadlock & Recovery Visualizer</title>
+    <style>
+        /* ------------------------------------------------ */
+        /* ------------------- Core Styling ------------------- */
+        /* ------------------------------------------------ */
+        :root {
+            --bg-primary: #1e1e1e; /* Dark background */
+            --bg-secondary: #252526; /* Panel background */
+            --text-color: #d4d4d4; /* Light text */
+            --border-color: #3e3e3e;
+            --input-bg: #333333;
+            --button-color: #007acc; /* Blue button */
+            --button-hover: #005f99;
+            --safe-color: #4CAF50; /* Green for safe */
+            --unsafe-color: #FFC107; /* Yellow for unsafe */
+            --deadlock-color: #F44336; /* Red for deadlock */
+        }
+        
+        body {
+            font-family: 'Consolas', 'Monospace', monospace;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-primary);
+            color: var(--text-color);
+        }
+        .container {
+            display: flex;
+            max-width: 1400px;
+            margin: 20px auto;
+            gap: 20px;
+        }
+        h1 {
+            color: #569cd6;
+            text-align: center;
+            padding: 10px 0;
+            border-bottom: 2px solid var(--border-color);
+            margin: 0 0 20px 0;
+        }
+
+        /* ------------------------------------------------ */
+        /* ------------------- Side Panels ------------------ */
+        /* ------------------------------------------------ */
+        .controls-panel, .status-panel {
+            width: 300px;
+            padding: 20px;
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+            height: fit-content;
+        }
+        .controls-panel h2, .status-panel h2 {
+            color: #dcdcaa;
+            margin-top: 0;
+            border-bottom: 1px dashed var(--border-color);
+            padding-bottom: 10px;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+        input[type="text"], button, select {
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            font-family: inherit;
+        }
+        button {
+            background-color: var(--button-color);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: var(--button-hover);
+        }
+        
+        /* ------------------------------------------------ */
+        /* ----------------- Visualization Area ------------- */
+        /* ------------------------------------------------ */
+        .visualizer {
+            flex-grow: 1;
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            position: relative;
+            min-height: 600px;
+        }
+        
+        /* ------------------------------------------------ */
+        /* ------------------- Status & Output --------------- */
+        /* ------------------------------------------------ */
+        #deadlock-status {
+            font-size: 1.2em;
+            font-weight: bold;
+            padding: 10px;
+            border-radius: 4px;
+            text-align: center;
+            margin-top: 10px;
+        }
+        .safe { background-color: var(--safe-color); color: var(--bg-primary); }
+        .unsafe { background-color: var(--unsafe-color); color: var(--bg-primary); }
+        .deadlock { background-color: var(--deadlock-color); color: white; }
+        
+        #bankers-steps, #recovery-log {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: var(--input-bg);
+            border: 1px dashed var(--border-color);
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-size: 0.85em;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        
+        /* ------------------------------------------------ */
+        /* ----------------- Graph Elements (Conceptual) ------- */
+        /* ------------------------------------------------ */
+        /* In a real implementation, a library like D3.js or Vis.js would manage these elements */
+        .process, .resource {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            border: 2px solid;
+            transition: border-color 0.5s, box-shadow 0.5s;
+        }
+        .process {
+            background-color: #569cd6; /* Blue for Process */
+            border-color: #569cd6;
+        }
+        .resource {
+            background-color: #ce9178; /* Brown/Orange for Resource */
+            border-color: #ce9178;
+            border-radius: 10%; /* Square-ish for Resource */
+        }
+        .deadlock-highlight {
+            border-color: var(--deadlock-color) !important;
+            box-shadow: 0 0 10px var(--deadlock-color);
+        }
+    </style>
+</head>
+<body>
+
+    <div style="background-color: var(--bg-secondary); padding: 10px 0;">
+        <h1>Deadlock & Recovery Visualizer 🛑</h1>
+    </div>
+
+    <div class="container">
+        
+        <div class="controls-panel">
+            <h2>⚙️ System Setup</h2>
+
+            <label for="initial-resources">Total Resources (R1, R2, ...):</label>
+            <input type="text" id="initial-resources" value="10, 5" placeholder="e.g., 10, 5, 7 (Available instances)">
+
+            <label for="processes">Processes & Max Needs (P1:[R1,R2]; P2:[...]):</label>
+            <textarea id="processes" rows="4" placeholder="e.g., P1:[7,4]; P2:[5,3]; P3:[8,5]">P1:[7,4]; P2:[5,3]; P3:[8,5]</textarea>
+
+            <button onclick="initializeSystem()">Initialize System</button>
+            
+            <hr style="border-color: var(--border-color); margin: 20px 0;">
+
+            <h2>➡️ Request Allocation</h2>
+            <label for="request-process">Process Requesting:</label>
+            <select id="request-process">
+                <option value="P1">P1</option>
+                <option value="P2">P2</option>
+                <option value="P3">P3</option>
+            </select>
+            
+            <label for="request-amount">Request Amount (R1, R2, ...):</label>
+            <input type="text" id="request-amount" value="0, 1" placeholder="e.g., 1, 0, 2">
+
+            <button onclick="checkAndAllocate()">Check & Allocate</button>
+            
+            <hr style="border-color: var(--border-color); margin: 20px 0;">
+
+            <h2>🚑 Recovery</h2>
+            <label for="recover-process">Process to Terminate/Preempt:</label>
+            <select id="recover-process">
+                <option value="P1">P1</option>
+                <option value="P2">P2</option>
+                <option value="P3">P3</option>
+            </select>
+            <button onclick="recoverDeadlock('abort')">Abort Process</button>
+            <button onclick="recoverDeadlock('preempt')" style="background-color: #f0c808; margin-top: 10px;">Preempt Resources</button>
+        </div>
+
+        <div class="visualizer">
+            <h2 style="padding: 10px 20px; color: #608b4e;">Process–Resource Allocation Graph</h2>
+            
+            <div id="graph-area">
+                <div class="process" id="P1" style="top: 50px; left: 100px;">P1</div>
+                <div class="process" id="P2" style="top: 250px; left: 300px;">P2</div>
+                <div class="resource" id="R1" style="top: 150px; left: 200px;">R1</div>
+                
+                <p style="position: absolute; top: 350px; left: 50px; color: #888;">
+                    (Graph visualization elements would be dynamically placed here. Arrows represent: <br>
+                    P -> R: Request Edge (Waiting for resource) <br>
+                    R -> P: Assignment Edge (Holding resource)
+                </p>
+            </div>
+        </div>
+
+        <div class="status-panel">
+            <h2>📊 System Status</h2>
+            
+            <div id="deadlock-status" class="safe">System Status: INITIALIZED (Safe)</div>
+            
+            <label>Current State Details:</label>
+            <div id="current-state" class="result-box" style="font-size: 0.9em;">
+                Available: [10, 5]<br>
+                Allocation: P1:[0,0], P2:[0,0], P3:[0,0]
+            </div>
+
+            <h2>🏦 Banker's Algorithm Log</h2>
+            <div id="bankers-steps">No check performed yet.</div>
+
+            <h2>🚨 Recovery Log</h2>
+            <div id="recovery-log">No recovery actions taken.</div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Global State Variables (Simplified for demonstration) ---
+        let Available = [10, 5];
+        let Max = { 'P1': [7, 4], 'P2': [5, 3], 'P3': [8, 5] };
+        let Allocation = { 'P1': [0, 0], 'P2': [0, 0], 'P3': [0, 0] };
+        let Need = { 'P1': [7, 4], 'P2': [5, 3], 'P3': [8, 5] };
+        let deadlockCycle = []; // Stores PIDs involved in a deadlock
+
+        // --- Utility Functions (Simplified for array operations) ---
+        function arraySubtract(a, b) {
+            return a.map((val, i) => val - b[i]);
+        }
+        function arrayAdd(a, b) {
+            return a.map((val, i) => val + b[i]);
+        }
+        function arrayLessThanOrEqual(a, b) {
+            return a.every((val, i) => val <= b[i]);
+        }
+
+        // --------------------------------------------------------------------------------
+        // 1. SYSTEM INITIALIZATION & STATE DISPLAY
+        // --------------------------------------------------------------------------------
+        function initializeSystem() {
+            // Parse inputs and reset state (simplified parsing)
+            const res = document.getElementById('initial-resources').value.split(',').map(Number);
+            const procsText = document.getElementById('processes').value;
+            
+            Available = res;
+            Allocation = {};
+            Max = {};
+            Need = {};
+            deadlockCycle = [];
+
+            procsText.split(';').forEach(procEntry => {
+                const match = procEntry.trim().match(/^(P\d+):\[(.*?)\]$/);
+                if (match) {
+                    const pid = match[1];
+                    const maxVals = match[2].split(',').map(Number);
+                    Max[pid] = maxVals;
+                    Allocation[pid] = maxVals.map(() => 0); // Start with 0 allocation
+                    Need[pid] = maxVals; // Need = Max - Allocation (initially Max)
+                }
+            });
+
+            updateStateDisplay();
+            // In a full implementation, this would draw the initial graph.
+            document.getElementById('recovery-log').innerText = "System initialized successfully.";
+        }
+
+        function updateStateDisplay() {
+            let allocStr = Object.keys(Allocation).map(pid => 
+                `${pid}:[${Allocation[pid].join(',')}]`
+            ).join(', ');
+
+            document.getElementById('current-state').innerHTML = 
+                `Available: [${Available.join(', ')}]<br>` +
+                `Allocation: ${allocStr}`;
+            
+            // Check for potential deadlock/unsafe state after every change
+            checkSafety();
+        }
+
+        // --------------------------------------------------------------------------------
+        // 2. BANKER'S ALGORITHM (Simplified Implementation)
+        // --------------------------------------------------------------------------------
+        function checkSafety() {
+            const numResources = Available.length;
+            const processes = Object.keys(Max);
+            let work = [...Available];
+            let finish = processes.reduce((acc, pid) => ({ ...acc, [pid]: false }), {});
+            let safeSequence = [];
+            let log = ["--- Banker's Algorithm Start ---"];
+
+            let originalNeed = JSON.parse(JSON.stringify(Need));
+
+            let count = 0;
+            while (safeSequence.length < processes.length && count < processes.length * 2) {
+                let found = false;
+                processes.forEach(pid => {
+                    if (!finish[pid] && arrayLessThanOrEqual(originalNeed[pid], work)) {
+                        // Found a process that can finish
+                        found = true;
+                        log.push(`\nProcess ${pid} can run: Need ${originalNeed[pid]} <= Work ${work}.`);
+                        
+                        // Work = Work + Allocation[pid]
+                        work = arrayAdd(work, Allocation[pid]);
+                        finish[pid] = true;
+                        safeSequence.push(pid);
+                        log.push(`Work becomes: [${work.join(', ')}].`);
+                    }
+                });
+                if (!found && safeSequence.length < processes.length) {
+                    log.push("\nNo safe process found to continue sequence.");
+                }
+                count++; 
+            }
+
+            const isSafe = (safeSequence.length === processes.length);
+            document.getElementById('bankers-steps').innerText = log.join('\n');
+            const statusDiv = document.getElementById('deadlock-status');
+            
+            if (isSafe) {
+                statusDiv.className = 'safe';
+                statusDiv.innerText = `System Status: SAFE! Sequence: <${safeSequence.join(', ')}>`;
+            } else {
+                statusDiv.className = 'unsafe';
+                statusDiv.innerText = 'System Status: UNSAFE! Possible Deadlock.';
+            }
+            
+            // Re-run Deadlock Detection (more explicit check)
+            detectDeadlock();
+        }
+
+        // --------------------------------------------------------------------------------
+        // 3. DEADLOCK DETECTION (Simplified Cycle Check)
+        // --------------------------------------------------------------------------------
+        function detectDeadlock() {
+            // A simplified check: if the system is UNSAFE AND no process can finish, 
+            // we assume a deadlock (cycle in the reduced graph).
+            
+            const statusDiv = document.getElementById('deadlock-status');
+            if (statusDiv.classList.contains('unsafe')) {
+                // If it's unsafe, we perform a cycle check (Mocked here)
+                // In a real implementation: check for cycles in the Request/Allocation graph.
+                
+                // --- Mock Deadlock Scenario ---
+                if (Allocation['P1'][0] > 0 && Allocation['P2'][1] > 0 && 
+                    Need['P1'][1] > 0 && Need['P2'][0] > 0 && 
+                    !arrayLessThanOrEqual(Need['P1'], Available) && 
+                    !arrayLessThanOrEqual(Need['P2'], Available)
+                ) {
+                    deadlockCycle = ['P1', 'P2'];
+                    statusDiv.className = 'deadlock';
+                    statusDiv.innerText = 'System Status: DEADLOCK DETECTED! (P1, P2)';
+                    highlightDeadlock(['P1', 'P2']);
+                    return;
+                }
+            }
+            
+            deadlockCycle = [];
+            highlightDeadlock([]); // Clear highlights
+        }
+        
+        // --------------------------------------------------------------------------------
+        // 4. RESOURCE ALLOCATION & REQUESTS
+        // --------------------------------------------------------------------------------
+        function checkAndAllocate() {
+            const pid = document.getElementById('request-process').value;
+            const req = document.getElementById('request-amount').value.split(',').map(Number);
+            const log = document.getElementById('bankers-steps');
+            
+            // 1. Check if Request <= Need
+            if (!arrayLessThanOrEqual(req, Need[pid])) {
+                alert(`${pid} request ${req} exceeds its Need ${Need[pid]}. Request Denied.`);
+                return;
+            }
+
+            // 2. Check if Request <= Available
+            if (!arrayLessThanOrEqual(req, Available)) {
+                log.innerText += `\n\n${pid} request ${req} > Available ${Available}. ${pid} must WAIT.`;
+                // In a real graph, this would create a Request Edge (P -> R)
+                return;
+            }
+            
+            // 3. Try allocation (Banker's Test)
+            let tempAvailable = arraySubtract(Available, req);
+            let tempAllocation = arrayAdd(Allocation[pid], req);
+            let tempNeed = arraySubtract(Need[pid], req);
+            
+            // Temporarily update state for test
+            const originalAvailable = [...Available];
+            const originalAllocation = [...Allocation[pid]];
+            const originalNeed = [...Need[pid]];
+            
+            Available = tempAvailable;
+            Allocation[pid] = tempAllocation;
+            Need[pid] = tempNeed;
+
+            // Run safety check on temporary state
+            let tempLog = ["--- Banker's Test for Allocation ---"];
+            const isSafe = runSafetyTest(tempLog);
+
+            if (isSafe) {
+                // Allocation is SAFE: Commit the changes
+                log.innerText += `\n\n${pid} request ${req} allocated. New State is SAFE.`;
+                updateStateDisplay();
+            } else {
+                // Allocation is UNSAFE: Rollback the changes
+                Available = originalAvailable;
+                Allocation[pid] = originalAllocation;
+                Need[pid] = originalNeed;
+                log.innerText += `\n\n${pid} request ${req} DENIED. Allocation leads to an UNSAFE state. ${pid} must WAIT.`;
+                updateStateDisplay(); // Refresh state display with rolled back values
+            }
+            
+            document.getElementById('bankers-steps').innerText = tempLog.join('\n') + "\n\n" + log.innerText;
+        }
+
+        // Helper function to run the Banker's safety test without modifying the main log
+        function runSafetyTest(logArray) {
+            const numResources = Available.length;
+            const processes = Object.keys(Max);
+            let work = [...Available];
+            let finish = processes.reduce((acc, pid) => ({ ...acc, [pid]: false }), {});
+            let tempNeed = JSON.parse(JSON.stringify(Need)); // Use current Need
+            let safeSequence = [];
+
+            let count = 0;
+            while (safeSequence.length < processes.length && count < processes.length * 2) {
+                let found = false;
+                processes.forEach(pid => {
+                    if (!finish[pid] && arrayLessThanOrEqual(tempNeed[pid], work)) {
+                        found = true;
+                        logArray.push(`Test: Process ${pid} can run. Work: [${work.join(', ')}]`);
+                        work = arrayAdd(work, Allocation[pid]);
+                        finish[pid] = true;
+                        safeSequence.push(pid);
+                    }
+                });
+                if (!found && safeSequence.length < processes.length) break;
+                count++; 
+            }
+            logArray.push(safeSequence.length === processes.length ? "Test: SAFE" : "Test: UNSAFE");
+            return safeSequence.length === processes.length;
+        }
+
+        // --------------------------------------------------------------------------------
+        // 5. DEADLOCK VISUALIZATION & RECOVERY
+        // --------------------------------------------------------------------------------
+        function highlightDeadlock(pids) {
+            document.querySelectorAll('.process, .resource').forEach(el => {
+                el.classList.remove('deadlock-highlight');
+            });
+
+            if (pids.length > 0) {
+                pids.forEach(pid => {
+                    document.getElementById(pid)?.classList.add('deadlock-highlight');
+                });
+                // Mock highlighting resources involved
+                document.getElementById('R1')?.classList.add('deadlock-highlight');
+            }
+        }
+
+        function recoverDeadlock(strategy) {
+            const pidToRecover = document.getElementById('recover-process').value;
+            const recoveryLog = document.getElementById('recovery-log');
+
+            if (Object.keys(Allocation).length === 0) {
+                recoveryLog.innerText = "Error: System not initialized.";
+                return;
+            }
+            
+            let recoveredResources = Allocation[pidToRecover];
+            
+            if (strategy === 'abort') {
+                // Abort Process Strategy
+                
+                // 1. Release all allocated resources
+                Available = arrayAdd(Available, Allocation[pidToRecover]);
+                
+                // 2. Remove process from system (Mock)
+                delete Allocation[pidToRecover];
+                delete Max[pidToRecover];
+                delete Need[pidToRecover];
+                
+                recoveryLog.innerText += `\n[ACTION] Abort: Process ${pidToRecover} terminated.`;
+                recoveryLog.innerText += `\n[RELEASE] Resources [${recoveredResources.join(', ')}] released.`;
+                
+                // 3. Visual cleanup (Mock: remove node)
+                document.getElementById(pidToRecover)?.remove();
+                
+            } else if (strategy === 'preempt') {
+                // Resource Preemption Strategy
+                
+                // 1. Release resources (but keep process)
+                Available = arrayAdd(Available, Allocation[pidToRecover]);
+                Allocation[pidToRecover] = Allocation[pidToRecover].map(() => 0); // Allocation reset to zero
+                // Need remains the same (process will request them again later)
+                
+                recoveryLog.innerText += `\n[ACTION] Preempt: Resources [${recoveredResources.join(', ')}] forcefully taken from ${pidToRecover}.`;
+                recoveryLog.innerText += `\n[NOTE] ${pidToRecover} is rolled back and must restart/wait.`;
+
+                // 2. Visual change (Mock: clear assignment edge)
+                document.getElementById(pidToRecover)?.classList.remove('deadlock-highlight');
+            }
+
+            updateStateDisplay();
+            checkSafety(); // Check if recovery returned the system to a safe state
+        }
+
+        // Initialize state on load
+        window.onload = initializeSystem;
+    </script>
+
+</body>
+</html>

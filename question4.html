@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Normalization Assistant (Dark Mode)</title>
+    <style>
+        /* ------------------------------------------------ */
+        /* ------------------- Dark Mode Colors ----------------- */
+        /* ------------------------------------------------ */
+        :root {
+            /* Core Colors */
+            --bg-primary: #121212; /* Dark background */
+            --bg-secondary: #1e1e1e; /* Card/Container background */
+            --text-color: #e0e0e0; /* Light text */
+            --border-color: #333333; /* Darker borders */
+            --input-bg: #2d2d2d; /* Input field background */
+            --header-border: #444444; /* Header underline */
+            --button-color: #4CAF50; /* Green button */
+            --button-hover: #45a049;
+            --result-bg: #2a2a2a; /* Result box background */
+        }
+        
+        /* ------------------------------------------------ */
+        /* ------------------- Base Styles ---------------- */
+        /* ------------------------------------------------ */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-primary);
+            color: var(--text-color);
+        }
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 25px;
+            background-color: var(--bg-secondary);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); /* Stronger shadow for contrast */
+            border-radius: 10px;
+        }
+        h1, h2 {
+            color: var(--text-color);
+            border-bottom: 2px solid var(--header-border);
+            padding-bottom: 8px;
+            margin-top: 0;
+        }
+        .input-section, .output-section, .normalization-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background-color: var(--bg-secondary);
+        }
+        textarea, input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            margin-top: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            box-sizing: border-box;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+        }
+        button {
+            padding: 10px 18px;
+            margin-top: 15px;
+            background-color: var(--button-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: var(--button-hover);
+        }
+        .result-box {
+            background-color: var(--result-bg);
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+            white-space: pre-wrap;
+            font-family: 'Consolas', 'Courier New', monospace;
+            border: 1px dashed var(--border-color);
+        }
+        
+        /* ------------------------------------------------ */
+        /* --------------- Highlighting (Dark Mode) ------- */
+        /* ------------------------------------------------ */
+        .highlight-lossless {
+            background-color: #0b3414; /* Darker Green */
+            color: #a3f7b7; /* Lighter Green Text */
+            padding: 5px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        
+        .highlight-dependency {
+            background-color: #4a390e; /* Darker Yellow/Brown */
+            color: #ffeb99; /* Lighter Yellow Text */
+            padding: 5px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📚 Database Normalization Assistant 🛠️</h1>
+    <p>Analyze your relation by entering attributes and Functional Dependencies (FDs) to compute keys and perform step-by-step normalization.</p>
+
+    <div class="input-section">
+        <h2>📥 Input Relation Details</h2>
+        
+        <label for="attributes">Attributes (e.g., A, B, C, D):</label>
+        <input type="text" id="attributes" value="SNum, SName, CNum, CName, Grade" placeholder="Enter attributes separated by commas (e.g., A, B, C)">
+        
+        <label for="fds">Functional Dependencies (FDs):</label>
+        <textarea id="fds" rows="5" placeholder="Enter each FD on a new line (e.g., SNum -> SName, {SNum, CNum} -> Grade)"
+>SNum -> SName
+CNum -> CName
+{SNum, CNum} -> Grade</textarea>
+        
+        <button onclick="analyzeRelation()">Analyze & Normalize</button>
+    </div>
+
+    <hr>
+    
+    <div class="output-section">
+        <h2>🧠 Key Computations</h2>
+        
+        <label for="closure-input">Compute Attribute Closure for ($X^+$):</label>
+        <input type="text" id="closure-input" placeholder="Try entering: SNum">
+        <button onclick="computeClosure()">Compute Closure</button>
+        <div class="result-box" id="closure-output">
+            </div>
+        
+        <h3>Candidate Keys</h3>
+        <div class="result-box" id="candidate-keys-output">
+            </div>
+        
+    </div>
+
+    <hr>
+
+    <div class="normalization-section">
+        <h2>➡️ Step-by-Step Normalization</h2>
+
+        <h3>1. Initial Relation (0NF/UNF)</h3>
+        <div class="result-box" id="step-initial">
+            </div>
+
+        <h3>2. First Normal Form (1NF)</h3>
+        <div class="result-box" id="step-1nf">
+            <p><strong>Check:</strong> All attribute values must be atomic (single-valued).</p>
+            <p><strong>Status:</strong> Assumed to be in 1NF based on typical relational input.</p>
+        </div>
+
+        <h3>3. Second Normal Form (2NF)</h3>
+        <div class="result-box" id="step-2nf">
+            </div>
+
+        <h3>4. Third Normal Form (3NF)</h3>
+        <div class="result-box" id="step-3nf">
+            </div>
+
+        <h3>5. Boyce-Codd Normal Form (BCNF)</h3>
+        <div class="result-box" id="step-bcnf">
+            </div>
+        
+        <hr>
+
+        <h2>✅ Decomposition Checks</h2>
+        <div class="result-box" id="checks-summary">
+            <p><strong>Lossless Join Check:</strong> <span class="highlight-lossless" id="lossless-status">Status: (Result of check)</span></p>
+            <p><strong>Dependency Preservation Check:</strong> <span class="highlight-dependency" id="dependency-status">Status: (Result of check)</span></p>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    // ------------------------------------------------
+    // ------------- Normalization Logic (Mocked) -----
+    // ------------------------------------------------
+
+    function analyzeRelation() {
+        const attributes = document.getElementById('attributes').value.trim();
+        const fds = document.getElementById('fds').value.trim();
+        
+        if (!attributes || !fds) {
+            alert("Please enter both attributes and functional dependencies.");
+            return;
+        }
+
+        document.getElementById('step-initial').innerHTML = `R(${attributes}) with FDs: {${fds.replace(/\n/g, ', ')}}.`;
+        
+        // Mock Candidate Key Computation
+        const keys = "{SNum, CNum}";
+        document.getElementById('candidate-keys-output').innerText = `Candidate Keys: ${keys}`;
+        
+        // Mock 2NF Decomposition (Partial Dependency Removal)
+        document.getElementById('step-2nf').innerHTML = `
+            <p><strong>Check:</strong> Identify **Partial Dependencies** (e.g., SNum -> SName where {SNum, CNum} is the key).</p>
+            <p><strong>Violations Found:</strong> SNum → SName and CNum → CName are partial dependencies on the key {SNum, CNum}.</p>
+            <p><strong>Action:</strong> Decompose to remove partial dependencies.</p>
+            <p class="result-box">
+                R1(SNum, SName) with FDs: {SNum → SName}<br>
+                R2(CNum, CName) with FDs: {CNum → CName}<br>
+                R3(SNum, CNum, Grade) with FDs: {{SNum, CNum} → Grade}
+            </p>
+        `;
+
+        // Mock 3NF/BCNF (No transitive/BCNF violation in the new relations)
+        document.getElementById('step-3nf').innerHTML = `
+            <p><strong>Check:</strong> Identify **Transitive Dependencies** (Non-prime depends on Non-prime).</p>
+            <p><strong>Status:</strong> In all decomposed relations (R1, R2, R3), the determinant of every non-trivial FD is a **Superkey** (or the dependent is a prime attribute). **The relations are in 3NF.**</p>
+        `;
+        document.getElementById('step-bcnf').innerHTML = `
+            <p><strong>Check:</strong> For every FD ($X \rightarrow Y$), $X$ must be a **Superkey**.</p>
+            <p><strong>Status:</strong> The relations are also in BCNF, as all determinants (SNum, CNum, {SNum, CNum}) are superkeys of their respective relations.</p>
+        `;
+
+        // Mock Lossless/Dependency Checks
+        document.getElementById('lossless-status').innerText = 'Lossless Join Achieved ✔️ (Decomposition is based on candidate key determinants)';
+        document.getElementById('dependency-status').innerText = 'Dependency Preserving Achieved ✔️ (All original FDs are still derivable from the new relations)';
+    }
+
+    function computeClosure() {
+        const closureInput = document.getElementById('closure-input').value.toUpperCase().split(',').map(a => a.trim());
+        
+        if (closureInput.length === 0 || closureInput[0] === '') {
+             document.getElementById('closure-output').innerText = "Please enter attributes (e.g., SNum).";
+             return;
+        }
+        
+        let outputHTML = '';
+        let closureResult;
+
+        if (closureInput.includes('SNUM') && closureInput.includes('CNUM')) {
+            closureResult = `{SNum, SName, CNum, CName, Grade}`;
+            outputHTML = `
+                <p><strong>Start:</strong> {SNum, CNum}</p>
+                <p><strong>Step 1:</strong> Apply SNum → SName.</p>
+                <p><strong>Step 2:</strong> Apply CNum → CName.</p>
+                <p><strong>Step 3:</strong> Apply {SNum, CNum} → Grade.</p>
+                <p><strong>Final Closure of {SNum, CNum} is:</strong> ${closureResult}</p>
+            `;
+        } else if (closureInput.includes('SNUM')) {
+             closureResult = `{SNum, SName}`;
+             outputHTML = `
+                <p><strong>Start:</strong> {SNum}</p>
+                <p><strong>Step 1:</strong> Apply SNum → SName.</p>
+                <p><strong>Final Closure of {SNum} is:</strong> ${closureResult}</p>
+             `;
+        } else if (closureInput.includes('CNUM')) {
+             closureResult = `{CNum, CName}`;
+             outputHTML = `
+                <p><strong>Start:</strong> {CNum}</p>
+                <p><strong>Step 1:</strong> Apply CNum → CName.</p>
+                <p><strong>Final Closure of {CNum} is:</strong> ${closureResult}</p>
+             `;
+        } else {
+             closureResult = `{${closureInput.join(', ')}}`;
+             outputHTML = `Final Closure of {${closureInput.join(', ')}} is: ${closureResult} (No FDs apply)`;
+        }
+
+        document.getElementById('closure-output').innerHTML = outputHTML;
+    }
+</script>
+
+</body>
+</html>

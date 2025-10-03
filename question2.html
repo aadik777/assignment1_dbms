@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DBMS Explorer (Enhanced Dark Mode)</title>
+    <style>
+        /* ------------------------------------------------ */
+        /* ------------------- Dark Mode Colors ----------------- */
+        /* ------------------------------------------------ */
+        :root {
+            --bg-primary: #121212;
+            --bg-secondary: #1e1e1e;
+            --text-color: #e0e0e0;
+            --border-color: #333333;
+            --input-bg: #2d2d2d;
+            --header-color: #00bcd4; /* Cyan/Teal for main headings */
+            --subhead-color: #ffc107; /* Yellow for subheadings */
+            --highlight-color: #4CAF50; /* Green for success/buttons */
+            --result-bg: #2a2a2a;
+        }
+
+        /* ------------------------------------------------ */
+        /* ------------------- Base Styles ---------------- */
+        /* ------------------------------------------------ */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-primary);
+            color: var(--text-color);
+        }
+        .main-wrapper {
+            display: flex;
+            width: 95%;
+            max-width: 1400px;
+            margin: 20px auto;
+        }
+        .content {
+            flex-grow: 1;
+            padding: 25px;
+            background-color: var(--bg-secondary);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            border-radius: 10px;
+        }
+        h1 {
+            color: var(--header-color);
+            text-align: center;
+            border-bottom: 3px solid var(--header-color);
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: var(--text-color);
+            margin-top: 30px;
+            border-left: 5px solid var(--subhead-color);
+            padding-left: 10px;
+        }
+        h3 {
+            color: var(--highlight-color);
+            margin-top: 20px;
+        }
+        .search-bar input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background-color: var(--input-bg);
+            color: var(--text-color);
+        }
+        .model-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .model-card {
+            padding: 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background-color: var(--result-bg);
+        }
+        pre {
+            background-color: #000;
+            color: #ccc;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 0.9em;
+        }
+
+        /* Architecture Section */
+        .architecture-comparison {
+            display: flex;
+            justify-content: space-around;
+            gap: 30px;
+            margin-top: 20px;
+        }
+        .architecture-box {
+            flex: 1;
+            padding: 20px;
+            border: 2px solid var(--header-color);
+            border-radius: 8px;
+            text-align: center;
+            background-color: #0d3238; /* Dark teal background */
+        }
+        .architecture-box h3 {
+            color: var(--header-color);
+        }
+        
+        /* ------------------------------------------------ */
+        /* -------------------- Sidebar ------------------- */
+        /* ------------------------------------------------ */
+        .sidebar {
+            width: 300px;
+            padding: 25px;
+            margin-right: 20px;
+            background-color: var(--bg-secondary);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            position: sticky;
+            top: 20px; /* Makes it stay put while scrolling */
+            height: fit-content;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+        }
+        .sidebar h2 {
+            color: var(--subhead-color);
+            border-left: 5px solid var(--highlight-color);
+            padding-left: 10px;
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+        .glossary-item {
+            margin-bottom: 15px;
+            border-bottom: 1px dashed var(--border-color);
+            padding-bottom: 10px;
+        }
+        .glossary-item strong {
+            color: var(--highlight-color);
+            font-size: 1.1em;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="main-wrapper">
+    
+    <div class="sidebar">
+        <h2>📚 Key Database Terms</h2>
+        
+        <div class="glossary-item">
+            <strong>Schema</strong>
+            <span>The structure (design) of the database, defining tables, fields, and relationships.</span>
+        </div>
+        <div class="glossary-item">
+            <strong>Tuple / Row</strong>
+            <span>A single record in a relational database table.</span>
+        </div>
+        <div class="glossary-item">
+            <strong>Collection</strong>
+            <span>The non-relational equivalent of a table, used primarily in Document (NoSQL) models.</span>
+        </div>
+        <div class="glossary-item">
+            <strong>Primary Key</strong>
+            <span>A column (or set of columns) that uniquely identifies each row in a table.</span>
+        </div>
+        <div class="glossary-item">
+            <strong>Data Independence</strong>
+            <span>The ability to change the schema at one level (e.g., physical) without affecting the schema at a higher level (e.g., conceptual).</span>
+        </div>
+        <div class="glossary-item">
+            <strong>OLTP</strong>
+            <span>Online Transaction Processing (high volume, short transactions).</span>
+        </div>
+    </div>
+
+    <div class="content">
+        <h1>💾 Data Models & DBMS Architecture Explorer</h1>
+
+        <div class="search-bar">
+            <input type="text" id="search-input" placeholder="🔍 Search models or architecture terms..." onkeyup="filterContent()">
+        </div>
+
+        <div class="model-section" id="data-models-section">
+            <h2>🗺️ Data Models Explained</h2>
+            <p>A data model defines the logical structure of a database. It's the blueprint that guides how data is stored, organized, and manipulated.</p>
+            
+            <div class="model-grid">
+                
+                <div class="model-card data-model-card">
+                    <h3>1. Relational Model (SQL)</h3>
+                    <p>Organizes data into **tables** (relations) where links are defined by **Primary** and **Foreign Keys**. Highly structured and ensures strong data **integrity**.</p>
+                    <p><strong>Example (SQL Schema):</strong></p>
+                    <pre>CREATE TABLE Users (
+  UserID INT PRIMARY KEY,
+  Email VARCHAR(100)
+);</pre>
+                    <p><strong>Focus:</strong> Atomicity, Consistency, Isolation, Durability (**ACID**).</p>
+                </div>
+
+                <div class="model-card data-model-card">
+                    <h3>2. Hierarchical Model</h3>
+                    <p>Uses a **tree structure** where data is stored in **segments**. Relationships are strictly **one-to-many (1:N)**, with a single root and a strict parent/child path.</p>
+                    <p><strong>Example (Tree Structure):</strong></p>
+                    <pre>ROOT: (Course)
+  |-- CHILD: (Module)
+      |-- CHILD: (Topic)</pre>
+                    <p><strong>Focus:</strong> Fast retrieval along the predefined path, but complex M:N relationships are difficult.</p>
+                </div>
+                
+                <div class="model-card data-model-card">
+                    <h3>3. Network Model</h3>
+                    <p>A generalization of the Hierarchical model, allowing **many-to-many (M:N)** relationships. Data records are linked via pointers, forming a **graph** structure.</p>
+                    <p><strong>Example (M:N via Pointers):</strong></p>
+                    <pre>Student <--> Enrollment <--> Course</pre>
+                    <p><strong>Focus:</strong> More flexible relationships than Hierarchical, but navigation (via pointers) is highly complex.</p>
+                </div>
+                
+                <div class="model-card data-model-card">
+                    <h3>4. Document Model (NoSQL)</h3>
+                    <p>Stores data in **flexible, semi-structured JSON-like documents**. Ideal for high scalability and rapid development, prioritizing availability and partition tolerance (**BASE** principles).</p>
+                    <p><strong>Example (JSON Document):</strong></p>
+                    <pre>{
+  "UserID": "101",
+  "Preferences": {
+    "theme": "dark",
+    "notify": true
+  }
+}</pre>
+                    <p><strong>Focus:</strong> High flexibility, performance for reads, and horizontal scaling.</p>
+                </div>
+            </div>
+        </div>
+
+        <hr>
+
+        <div class="architecture-section" id="architecture-section">
+            <h2>🏗️ DBMS Architecture Comparison (Visual)</h2>
+            <p>Architecture determines how the system components (users, application, database) are distributed across a network, impacting performance and scalability.</p>
+
+            <div class="architecture-comparison">
+                <div class="architecture-box arch-card">
+                    <h3>Centralized (Single-Tier) 💻</h3>
+                    <p>The entire system (UI, application logic, and database) resides on **one single server**. User devices are typically "dumb terminals" only used for input/output.</p>
+                    
+                    <div class="visual-placeholder">
+                        <p style="color: yellow;">[Visual Placeholder: Diagram showing all components inside one box, connected to multiple simple terminals.]</p>
+                        <p><strong>Data Flow:</strong> User input is sent; all computation and data management happens *on the server*; results are streamed back.</p>
+                    </div>
+
+                    <p><strong>Best for:</strong> Small, isolated systems or legacy mainframe environments.</p>
+                </div>
+
+                <div class="architecture-box arch-card">
+                    <h3>Client–Server (Multi-Tier) 🌐</h3>
+                    <p>The workload is split:</p>
+                    <ul>
+                        <li>**Client:** Handles the **Presentation** (UI).</li>
+                        <li>**Server (DB Tier):** Handles the **Data Management** (SQL processing).</li>
+                    </ul>
+                    <p>This allows for better resource utilization and horizontal scaling.</p>
+                    
+                    <div class="visual-placeholder">
+                        <p style="color: yellow;">[Visual Placeholder: Diagram showing a Client PC connected via a network layer to a Server PC running the database.]</p>
+                        <p><strong>Data Flow:</strong> Client sends **SQL query** (small data); Server sends **result set** (small data); reducing network load.</p>
+                    </div>
+                    
+                    <p><strong>Best for:</strong> Modern web and enterprise applications.</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // ------------------------------------------------
+    // ------------- Search/Filter Logic --------------
+    // ------------------------------------------------
+    function filterContent() {
+        const input = document.getElementById('search-input');
+        const filter = input.value.toUpperCase();
+        
+        // Target model and architecture cards
+        const cards = document.querySelectorAll('.data-model-card, .arch-card, .glossary-item');
+
+        cards.forEach(card => {
+            // Get all text content for searching
+            const textContent = card.innerText.toUpperCase();
+            
+            if (textContent.includes(filter)) {
+                card.style.display = ''; // Show
+                // If it's a glossary item, ensure it's visible
+                if (card.classList.contains('glossary-item')) {
+                    card.style.display = 'block'; 
+                }
+            } else {
+                card.style.display = 'none'; // Hide
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
